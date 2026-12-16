@@ -87,6 +87,37 @@ To test channel-loss sensitivity, seeded random channel subsets are dropped per 
 
 Across 150 subject-1 epochs (after 5 warm-up calls), single-epoch Welch feature extraction plus random-forest `predict_proba` measured **26.25 ms median**, **27.00 ms p95**, and **57.55 ms max** on an Ubuntu workstation. See [docs/phase4_streaming.md](docs/phase4_streaming.md) for details.
 
+## Cross-Subject Euclidean Alignment & Conformal Abstention
+
+To address inter-subject spatial covariance shifts and emit uncertainty-aware decisions without leaking test labels or pooling across subjects, `src/eeg_fatigue/adaptation.py` implements two additions:
+
+1. **Per-Subject Euclidean Alignment (`euclidean_align_subjects`):** Following He & Wu (IEEE TBME, 2020), each subject's unlabeled epochs are whitened independently by $\bar{R}_s^{-1/2}$, where $\bar{R}_s = \frac{1}{N_s}\sum_i \frac{1}{T} X_{s,i} X_{s,i}^T$ with trace-scaled Tikhonov regularization.
+2. **Split Conformal Abstention (`ConformalAbstainer`):** Calibrated strictly on held-out training subjects within each outer LOSO fold using nonconformity scores $s_i = 1 - \hat{p}(y_i \mid x_i)$ and finite-sample quantile $\hat{q}_{1-\alpha}$. Singleton prediction sets emit `ALERT` or `DROWSY`; ambiguous (`|C| = 2`) or empty (`|C| = 0`) sets abstain as `UNCERTAIN`.
+
+Evaluated on a deterministic **domain-shifted synthetic cohort** (12 subjects, 1,440 epochs, per-subject channel-impedance scaling, SPD volume-conduction mixing, and spatially localized background interference) under 12-fold LOSO cross-validation:
+
+| Pipeline | Logistic regression (Bal. Acc / ROC AUC) | Random forest (Bal. Acc / ROC AUC) |
+|---|---:|---:|
+| Unaligned | 0.780 ± 0.042 / 0.889 | 0.760 ± 0.038 / 0.871 |
+| Euclidean Alignment (EA) | **0.819 ± 0.039 / 0.914** | **0.830 ± 0.033 / 0.910** |
+
+Applying split conformal abstention to the EA-aligned LOSO logistic-regression probabilities (unselective accuracy **0.818**):
+
+| Target $\alpha$ | Target coverage ($1 - \alpha$) | Empirical set coverage | Decision coverage | Selective accuracy |
+|---:|---:|---:|---:|---:|
+| 0.05 | 0.950 | 0.946 | 62.5% | **0.913** |
+| 0.10 | 0.900 | 0.901 | 81.0% | **0.878** |
+| 0.15 | 0.850 | 0.847 | 93.7% | 0.836 |
+| 0.20 | 0.800 | 0.800 | 95.3% | 0.831 |
+
+![Euclidean Alignment and split conformal abstention](results/domain_adaptation_conformal.png)
+
+Reproduce the study and figure:
+
+```bash
+PYTHONPATH=src python -m eeg_fatigue.adaptation --output results
+```
+
 ## Project Layout
 
 ```text

@@ -27,5 +27,8 @@ results/streaming/*
 !results/streaming/dropout_robustness.csv
 !results/streaming/missing_channel_robustness.png
 !results/streaming/epoch_replay_demo.gif
+!results/adaptation_summary.json
+!results/conformal_sweep.csv
+!results/domain_adaptation_conformal.png
 data/raw/
 data/processed/
