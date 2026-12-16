@@ -1,4 +1,4 @@
-"""Deterministic synthetic EEG used to exercise the complete pipeline."""
+"""Synthetic multi-channel EEG generator for pipeline testing."""
 
 from __future__ import annotations
 
@@ -48,12 +48,7 @@ def _oscillation(
 
 
 def generate_synthetic_dataset(config: SyntheticConfig) -> EpochDataset:
-    """Generate alert/fatigued epochs with subject variability and sparse artifacts.
-
-    Label 0 denotes alert and label 1 denotes fatigued. The spectral changes are
-    intentionally explicit, so these data validate software behavior rather than
-    estimate clinical performance.
-    """
+    """Generate alert (0) and fatigued (1) epochs with subject variability and sparse artifacts."""
     rng = np.random.default_rng(config.random_seed)
     n_samples = int(round(config.sampling_rate_hz * config.epoch_duration_s))
     time_s = np.arange(n_samples, dtype=float) / config.sampling_rate_hz

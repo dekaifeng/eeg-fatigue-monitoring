@@ -1,4 +1,4 @@
-"""Run the Phase 4 accelerated EEG epoch-replay demonstration."""
+"""Run accelerated EEG epoch replay, channel-dropout sensitivity, and latency benchmarks."""
 
 from __future__ import annotations
 

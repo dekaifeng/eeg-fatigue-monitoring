@@ -1,4 +1,4 @@
-"""Run Phase 3 robustness, calibration, and nested-validation experiments."""
+"""Run artifact sensitivity, feature ablation, calibration, and nested-tuning studies."""
 
 from __future__ import annotations
 

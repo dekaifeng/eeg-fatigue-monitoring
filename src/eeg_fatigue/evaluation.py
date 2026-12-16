@@ -1,4 +1,4 @@
-"""Leakage-resistant subject-grouped model evaluation."""
+"""Subject-grouped cross-validation for EEG fatigue baselines."""
 
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ def evaluate_models(frame: pd.DataFrame, config: EvaluationConfig) -> Evaluation
     x = frame[columns].to_numpy()
     y = frame["label"].to_numpy(dtype=int)
     groups = frame["subject"].to_numpy(dtype=int)
+    epoch_ids = frame["epoch_id"].to_numpy(dtype=int)
     models = {
         "dummy_prior": DummyClassifier(strategy="prior"),
         "logistic_regression": make_pipeline(
@@ -75,16 +76,16 @@ def evaluate_models(frame: pd.DataFrame, config: EvaluationConfig) -> Evaluation
                 "roc_auc": roc_auc_score(y[test], probability),
             }
             metric_rows.append(metrics)
-            for index, row_index in enumerate(test):
+            for row_index, pred, prob in zip(test, predicted, probability, strict=True):
                 prediction_rows.append(
                     {
                         "model": model_name,
                         "fold": fold,
-                        "epoch_id": int(frame.iloc[row_index]["epoch_id"]),
+                        "epoch_id": int(epoch_ids[row_index]),
                         "subject": int(groups[row_index]),
                         "label": int(y[row_index]),
-                        "prediction": int(predicted[index]),
-                        "probability_fatigued": float(probability[index]),
+                        "prediction": int(pred),
+                        "probability_fatigued": float(prob),
                     }
                 )
 
@@ -92,8 +93,12 @@ def evaluate_models(frame: pd.DataFrame, config: EvaluationConfig) -> Evaluation
     predictions = pd.DataFrame(prediction_rows)
     summary: dict[str, dict[str, float]] = {}
     for model_name, group in fold_metrics.groupby("model", sort=True):
-        summary[str(model_name)] = {}
-        for metric in ("balanced_accuracy", "f1", "roc_auc"):
-            summary[str(model_name)][f"{metric}_mean"] = float(group[metric].mean())
-            summary[str(model_name)][f"{metric}_std"] = float(group[metric].std(ddof=0))
+        summary[model_name] = {
+            f"{metric}_{stat}": value
+            for metric in ("balanced_accuracy", "f1", "roc_auc")
+            for stat, value in (
+                ("mean", float(group[metric].mean())),
+                ("std", float(group[metric].std(ddof=0))),
+            )
+        }
     return EvaluationResult(fold_metrics, predictions, summary)

@@ -1,4 +1,4 @@
-"""Deterministic alarm hysteresis and accelerated epoch replay."""
+"""Hysteresis state machine and epoch-sequence replay for drowsiness monitoring."""
 
 from __future__ import annotations
 
@@ -79,25 +79,22 @@ class DrowsinessMonitor:
 def replay_predictions(
     predictions: pd.DataFrame, config: HysteresisConfig
 ) -> pd.DataFrame:
-    required = {"epoch_id", "subject", "label", "probability_fatigued"}
-    if not required.issubset(predictions):
-        raise ValueError(f"predictions are missing columns: {sorted(required - set(predictions))}")
     monitor = DrowsinessMonitor(config)
     rows: list[dict[str, object]] = []
     for subject, subject_rows in predictions.groupby("subject", sort=True):
         monitor.reset()
         previous_state = monitor.state
-        for sequence, (_, row) in enumerate(
-            subject_rows.sort_values("epoch_id").iterrows(), start=1
-        ):
-            state = monitor.update(float(row["probability_fatigued"]), valid=True)
+        ordered = subject_rows.sort_values("epoch_id")
+        for sequence, row in enumerate(ordered.itertuples(index=False), start=1):
+            probability = float(row.probability_fatigued)
+            state = monitor.update(probability, valid=True)
             rows.append(
                 {
-                    "epoch_id": int(row["epoch_id"]),
+                    "epoch_id": int(row.epoch_id),
                     "subject": int(subject),
                     "sequence": sequence,
-                    "label": int(row["label"]),
-                    "probability_drowsy": float(row["probability_fatigued"]),
+                    "label": int(row.label),
+                    "probability_drowsy": probability,
                     "monitor_state": state.value,
                     "alarm_active": state == MonitorState.DROWSY,
                     "transition": state != previous_state,

@@ -1,8 +1,8 @@
-"""Deterministic missing-channel injection and explicit imputation policy."""
+"""Simulated channel dropout and median-channel imputation."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
@@ -42,15 +42,7 @@ def inject_channel_dropout(
         replacement = np.median(imputed[epoch, available], axis=0)
         imputed[epoch, missing] = replacement
     return DropoutResult(
-        EpochDataset(
-            data_v=imputed,
-            labels=dataset.labels,
-            subjects=dataset.subjects,
-            epoch_ids=dataset.epoch_ids,
-            artifact_truth=dataset.artifact_truth,
-            sampling_rate_hz=dataset.sampling_rate_hz,
-            channel_names=dataset.channel_names,
-        ),
+        replace(dataset, data_v=imputed),
         missing_mask,
         True,
         "median across available channels",

@@ -1,8 +1,8 @@
-"""Filtering and transparent amplitude-based artifact rejection."""
+"""Band-pass filtering and peak-to-peak amplitude artifact rejection."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import mne
 import numpy as np
@@ -23,8 +23,6 @@ class PreprocessingReport:
 def preprocess_dataset(
     dataset: EpochDataset, config: PreprocessingConfig
 ) -> tuple[EpochDataset, NDArray[np.bool_], PreprocessingReport]:
-    if dataset.data_v.ndim != 3 or not np.isfinite(dataset.data_v).all():
-        raise ValueError("EEG data must be a finite epochs-by-channels-by-samples array")
     threshold_v = config.peak_to_peak_threshold_uv * 1e-6
     if config.reject_peak_to_peak:
         peak_to_peak = np.ptp(dataset.data_v, axis=-1)
@@ -47,15 +45,7 @@ def preprocess_dataset(
         )
     else:
         filtered = cleaned.data_v.copy()
-    cleaned = EpochDataset(
-        data_v=np.asarray(filtered, dtype=np.float64),
-        labels=cleaned.labels,
-        subjects=cleaned.subjects,
-        epoch_ids=cleaned.epoch_ids,
-        artifact_truth=cleaned.artifact_truth,
-        sampling_rate_hz=cleaned.sampling_rate_hz,
-        channel_names=cleaned.channel_names,
-    )
+    cleaned = replace(cleaned, data_v=np.asarray(filtered, dtype=np.float64))
     rejected = int((~keep).sum())
     report = PreprocessingReport(
         total_epochs=len(keep),
