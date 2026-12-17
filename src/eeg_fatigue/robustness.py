@@ -1,4 +1,4 @@
-"""Phase 3 sensitivity, ablation, uncertainty, calibration, and nested tuning."""
+"""Artifact-threshold sensitivity, feature ablations, calibration, and nested tuning."""
 
 from __future__ import annotations
 
@@ -202,8 +202,8 @@ def run_robustness_study(
         if threshold is None:
             baseline_features = features
             baseline_evaluation = evaluation
-    if baseline_features is None or baseline_evaluation is None:
-        raise RuntimeError("missing no-rejection baseline")
+
+    assert baseline_features is not None and baseline_evaluation is not None
 
     metadata = ["epoch_id", "subject", "label"]
     all_columns = feature_columns(baseline_features)

@@ -1,4 +1,4 @@
-"""Phase 4 accelerated replay, dropout robustness, latency, and demo outputs."""
+"""Epoch replay, channel-dropout robustness, and inference latency benchmark."""
 
 from __future__ import annotations
 
@@ -94,12 +94,13 @@ def _random_forest(random_seed: int) -> RandomForestClassifier:
 
 
 def _single_epoch(dataset: EpochDataset, index: int) -> EpochDataset:
+    sl = slice(index, index + 1)
     return EpochDataset(
-        data_v=dataset.data_v[index : index + 1],
-        labels=dataset.labels[index : index + 1],
-        subjects=dataset.subjects[index : index + 1],
-        epoch_ids=dataset.epoch_ids[index : index + 1],
-        artifact_truth=dataset.artifact_truth[index : index + 1],
+        data_v=dataset.data_v[sl],
+        labels=dataset.labels[sl],
+        subjects=dataset.subjects[sl],
+        epoch_ids=dataset.epoch_ids[sl],
+        artifact_truth=dataset.artifact_truth[sl],
         sampling_rate_hz=dataset.sampling_rate_hz,
         channel_names=dataset.channel_names,
     )

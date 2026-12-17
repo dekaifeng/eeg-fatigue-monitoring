@@ -1,4 +1,4 @@
-"""Evaluate fixed baselines on the Phase 2 public EEG dataset."""
+"""Evaluate fixed baselines on the public Figshare EEG dataset."""
 
 from __future__ import annotations
 

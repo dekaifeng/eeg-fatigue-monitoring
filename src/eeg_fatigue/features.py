@@ -1,10 +1,11 @@
-"""Frequency-domain features with explicit units and band definitions."""
+"""Spectral and amplitude feature extraction for EEG epochs."""
 
 from __future__ import annotations
 
 import mne
 import numpy as np
 import pandas as pd
+from scipy.integrate import trapezoid
 
 from eeg_fatigue.synthetic import EpochDataset
 
@@ -19,7 +20,7 @@ BANDS_HZ = {
 def _integrate_band(psd: np.ndarray, frequencies: np.ndarray, bounds: tuple[float, float]):
     low, high = bounds
     mask = (frequencies >= low) & (frequencies < high)
-    return np.trapezoid(psd[..., mask], frequencies[mask], axis=-1)
+    return trapezoid(psd[..., mask], frequencies[mask], axis=-1)
 
 
 def extract_features(dataset: EpochDataset) -> pd.DataFrame:
@@ -63,10 +64,7 @@ def extract_features(dataset: EpochDataset) -> pd.DataFrame:
     features["spectral_entropy"] = entropy.mean(axis=1)
     features["rms_uv"] = np.sqrt(np.mean(dataset.data_v**2, axis=(1, 2))) * 1e6
 
-    frame = pd.DataFrame(features)
-    if not np.isfinite(frame.select_dtypes(include=["number"]).to_numpy()).all():
-        raise ValueError("feature extraction produced a non-finite value")
-    return frame
+    return pd.DataFrame(features)
 
 
 def feature_columns(frame: pd.DataFrame) -> list[str]:

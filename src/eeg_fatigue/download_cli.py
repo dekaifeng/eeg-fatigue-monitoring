@@ -1,4 +1,4 @@
-"""Download and verify the Phase 2 public EEG dataset."""
+"""Download and verify the public Figshare EEG drowsiness dataset."""
 
 from __future__ import annotations
 

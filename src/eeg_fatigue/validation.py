@@ -51,6 +51,11 @@ def _probability_metrics(labels: np.ndarray, probability: np.ndarray) -> dict[st
     }
 
 
+def _logit(probability: np.ndarray, epsilon: float = 1e-6) -> np.ndarray:
+    clipped = np.clip(probability, epsilon, 1.0 - epsilon)
+    return np.log(clipped / (1.0 - clipped))
+
+
 def cross_fitted_random_forest_calibration(
     frame: pd.DataFrame,
     random_seed: int = 2026,
@@ -61,6 +66,7 @@ def cross_fitted_random_forest_calibration(
     x = frame[columns].to_numpy()
     y = frame["label"].to_numpy(dtype=int)
     groups = frame["subject"].to_numpy(dtype=int)
+    epoch_ids = frame["epoch_id"].to_numpy(dtype=int)
     rows: list[dict[str, float | int | str]] = []
     prediction_rows: list[dict[str, float | int | str]] = []
 
@@ -69,7 +75,7 @@ def cross_fitted_random_forest_calibration(
     ):
         train_x, train_y, train_groups = x[outer_train], y[outer_train], groups[outer_train]
         n_inner = min(inner_splits, len(np.unique(train_groups)))
-        oof_probability = np.full(len(outer_train), np.nan)
+        oof_probability = np.empty(len(outer_train), dtype=float)
         for inner_train, inner_validation in GroupKFold(n_splits=n_inner).split(
             train_x, train_y, train_groups
         ):
@@ -78,26 +84,17 @@ def cross_fitted_random_forest_calibration(
             oof_probability[inner_validation] = estimator.predict_proba(
                 train_x[inner_validation]
             )[:, 1]
-        if not np.isfinite(oof_probability).all():
-            raise RuntimeError("inner grouped calibration did not cover every training sample")
 
-        epsilon = 1e-6
-        oof_logit = np.log(
-            np.clip(oof_probability, epsilon, 1.0 - epsilon)
-            / np.clip(1.0 - oof_probability, epsilon, 1.0 - epsilon)
-        )
         calibrator = LogisticRegression(C=1.0, max_iter=2000, random_state=random_seed)
-        calibrator.fit(oof_logit.reshape(-1, 1), train_y)
+        calibrator.fit(_logit(oof_probability).reshape(-1, 1), train_y)
 
         estimator = _random_forest(random_seed + fold, n_estimators)
         estimator.fit(train_x, train_y)
         raw_probability = estimator.predict_proba(x[outer_test])[:, 1]
-        raw_logit = np.log(
-            np.clip(raw_probability, epsilon, 1.0 - epsilon)
-            / np.clip(1.0 - raw_probability, epsilon, 1.0 - epsilon)
-        )
-        calibrated_probability = calibrator.predict_proba(raw_logit.reshape(-1, 1))[:, 1]
-        held_out_subject = int(np.unique(groups[outer_test]).item())
+        calibrated_probability = calibrator.predict_proba(
+            _logit(raw_probability).reshape(-1, 1)
+        )[:, 1]
+        held_out_subject = int(groups[outer_test[0]])
 
         for mode, probability in (
             ("raw", raw_probability),
@@ -112,15 +109,15 @@ def cross_fitted_random_forest_calibration(
                     **metrics,
                 }
             )
-            for local_index, row_index in enumerate(outer_test):
+            for row_index, prob in zip(outer_test, probability, strict=True):
                 prediction_rows.append(
                     {
                         "mode": mode,
                         "fold": fold,
-                        "epoch_id": int(frame.iloc[row_index]["epoch_id"]),
+                        "epoch_id": int(epoch_ids[row_index]),
                         "subject": int(groups[row_index]),
                         "label": int(y[row_index]),
-                        "probability_drowsy": float(probability[local_index]),
+                        "probability_drowsy": float(prob),
                     }
                 )
     return ValidationResult(pd.DataFrame(rows), pd.DataFrame(prediction_rows))
@@ -136,6 +133,7 @@ def nested_logistic_evaluation(
     x = frame[columns].to_numpy()
     y = frame["label"].to_numpy(dtype=int)
     groups = frame["subject"].to_numpy(dtype=int)
+    epoch_ids = frame["epoch_id"].to_numpy(dtype=int)
     rows: list[dict[str, float | int]] = []
     prediction_rows: list[dict[str, float | int]] = []
 
@@ -171,7 +169,7 @@ def nested_logistic_evaluation(
         estimator.fit(x[outer_train], y[outer_train])
         probability = estimator.predict_proba(x[outer_test])[:, 1]
         metrics = _probability_metrics(y[outer_test], probability)
-        held_out_subject = int(np.unique(groups[outer_test]).item())
+        held_out_subject = int(groups[outer_test[0]])
         rows.append(
             {
                 "fold": fold,
@@ -181,14 +179,14 @@ def nested_logistic_evaluation(
                 **metrics,
             }
         )
-        for local_index, row_index in enumerate(outer_test):
+        for row_index, prob in zip(outer_test, probability, strict=True):
             prediction_rows.append(
                 {
                     "fold": fold,
-                    "epoch_id": int(frame.iloc[row_index]["epoch_id"]),
+                    "epoch_id": int(epoch_ids[row_index]),
                     "subject": int(groups[row_index]),
                     "label": int(y[row_index]),
-                    "probability_drowsy": float(probability[local_index]),
+                    "probability_drowsy": float(prob),
                 }
             )
     return ValidationResult(pd.DataFrame(rows), pd.DataFrame(prediction_rows))

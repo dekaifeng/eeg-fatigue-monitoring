@@ -1,4 +1,4 @@
-"""End-to-end experiment orchestration and publication-quality outputs."""
+"""Experiment runner and plotting utilities."""
 
 from __future__ import annotations
 

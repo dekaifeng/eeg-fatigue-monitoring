@@ -2,10 +2,10 @@
 
 ## Purpose and boundary
 
-This phase tests whether the Phase 2 classifier can be wrapped in a small, auditable monitoring
-state machine. It does not claim live EEG acquisition, continuous-time replay, a validated alarm,
-or hard real-time execution. The Figshare artifact contains independently published three-second
-epochs, so their stored order is used only to make a deterministic accelerated demonstration.
+This module wraps the random-forest classifier in a three-state monitoring state machine
+(`NORMAL`, `DROWSY`, `DATA_FAULT`). Because the Figshare artifact contains independently published
+three-second epochs rather than a continuous recording, their stored order is used as an
+accelerated replay sequence rather than a real-time or continuous-time benchmark.
 
 ## Monitor behavior
 
